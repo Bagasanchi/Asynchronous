@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import './solo.css'
 import './table.css'
+import { Arena, Challenge } from './Arena'
 
 async function api(path, body) {
   const response = await fetch(
@@ -127,7 +128,7 @@ function Table({ route }) {
     <main>
       <header>
         <h1>Asynchronous</h1>
-        {view && <a href="#">Lobby</a>}
+        <a href={view ? '#cards' : '#'}>{view ? 'Card tables' : 'Hero arena'}</a>
       </header>
       {lobby && (
         <Account
@@ -221,7 +222,7 @@ function Table({ route }) {
             <p>Start a match above. Your saved matches will appear here.</p>
           ) : (
             <ul className="matches">
-              {lobby.matches.map((m) => (
+              {lobby.matches.filter(m => m.mode !== 'duel').map((m) => (
                 <li key={m.id}>
                   <a href={'#match/' + m.id}>
                     <b>{m.mode === 'duo' ? 'Co-op' : 'Solo'} · Cultist</b>
@@ -356,6 +357,9 @@ function App() {
     window.addEventListener('hashchange', update)
     return () => window.removeEventListener('hashchange', update)
   }, [])
-  return <Table key={route} route={route} />
+  const challenge = /^#challenge\/([a-f0-9-]{36})$/.exec(route)
+  if (challenge) return <Challenge key={route} id={challenge[1]} api={api}/>
+  if (route === '#cards' || /^#(match|join)\//.test(route)) return <Table key={route} route={route} />
+  return <Arena key={route} route={route} api={api}/>
 }
 createRoot(document.getElementById('root')).render(<App />)

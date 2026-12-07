@@ -181,5 +181,51 @@ test(
     await api(signedIn,path,undefined,404)
     assert.equal((await api(host + '; ' + firstSession,'matches/'+solo.id)).id,solo.id)
 
+    // Both commanders can plan independently from the same match revision.
+    const duel = await api(host, 'matches', {mode:'duel',requestId:randomUUID()})
+    const room = 'matches/' + duel.id
+    assert.equal(duel.status, 'waiting')
+    let away = await api(guest, room+'/join', {})
+    let home = await api(host, room)
+    assert.equal(away.seat, 1)
+    assert.deepEqual(away.board.me.squad, home.board.me.squad)
+    assert.equal(home.board.rival.shop, undefined)
+    function order(view, action, fields={}) {
+      return {action, version:view.board.me.version, round:view.board.round, ...fields}
+    }
+    const firstOrder = order(home, 'buy', {slot:1})
+    const planned = await Promise.all([
+      api(host, room+'/move', firstOrder),
+      api(guest, room+'/move', order(away,'move',{type:'briar',cell:0})),
+    ])
+    home = planned[0]
+    away = planned[1]
+    await api(host, room+'/move', firstOrder, 409)
+    assert.equal(home.board.me.gold, 6)
+    assert.equal(away.board.me.gold, 8)
+    assert.equal(away.board.me.squad.find(u=>u.type==='briar').cell, 0)
+    await api(guest, room+'/move', order(away,'move',{type:'briar',cell:22}), 400)
+    await api(stranger, room, undefined, 404)
+    home = await api(host, room+'/move', order(home,'buy',{slot:0}))
+    assert.equal(home.board.me.squad.find(u=>u.type==='briar').rank, 2)
+    away = await api(guest, room+'/move', order(away,'ready'))
+    await api(guest,room+'/move',order(away,'refresh'),400)
+    await stop()
+    await start()
+    assert.deepEqual(await api(guest,room),away)
+    for(let i=0;i<10&&home.status==='active';i++){
+      home = await api(host,room+'/move',order(home,'ready'))
+      away = await api(guest,room)
+      assert.deepEqual(home.board.last, away.board.last)
+      assert.equal(home.board.me.wins,away.board.rival.wins)
+      if(home.status==='active'){
+        assert.equal(home.board.me.ready,false)
+        await api(guest,room+'/move',order(away,'ready'))
+      }
+    }
+    assert.equal(home.status,'victory')
+    assert.equal(Math.max(home.board.me.wins,away.board.me.wins),3)
+    await api(host,room+'/move',order(home,'refresh'),409)
+
   },
 )

@@ -8,3 +8,7 @@ data/
 .vercel
 .env*
 *.tsbuildinfo
+# tsc output accidentally emitted beside sources
+packages/shared/src/*.js
+packages/shared/src/*.map
+packages/shared/src/*.d.ts

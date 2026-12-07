@@ -20,13 +20,8 @@ import { z } from 'zod';
 const __filename = new URL(import.meta.url).filename;
 const __dirname = path.dirname(__filename);
 
-// Store dbPromise for route access
-let dbPromise: Promise<any> | null = null;
-
 // Initialize database early
-initializeDatabase().then(promise => {
-  dbPromise = promise;
-});
+const dbPromise = initializeDatabase();
 
 // Create Fastify instance
 const fastify = Fastify({

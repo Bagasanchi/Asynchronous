@@ -4,8 +4,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync, readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import {detail, summary, fail, advance} from './rules'
-import { startCombat } from './combat'
+import {detail, summary, fail, advance, initialState} from './rules'
 import { notifications, validSubscription } from './notifications'
 
 const directory = resolve(process.env.DATA_DIR || 'data')
@@ -193,7 +192,7 @@ const server = createServer(async (req, res) => {
     const result = transaction(() => {
       if (path === '/api/matches') {
         if (
-          !['duo', 'solo'].includes(body.mode) ||
+          !['duo', 'solo', 'duel'].includes(body.mode) ||
           !/^[a-f0-9-]{36}$/.test(body.requestId)
         )
           fail(400, 'Invalid match request.')
@@ -219,7 +218,7 @@ const server = createServer(async (req, res) => {
           owner,
           body.mode,
           body.mode === 'solo' ? 'active' : 'waiting',
-          JSON.stringify(startCombat()),
+          JSON.stringify(initialState(body.mode)),
           Date.now(),
           body.requestId,
         )
