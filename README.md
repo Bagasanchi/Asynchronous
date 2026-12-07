@@ -1,6 +1,10 @@
-# Asynchronous
+# Rift Tactics
 
-A browser card game for one or two people. In co-op, a friend claims the second seat through a private invitation. Players take turns controlling the same fighter through one encounter. The server saves every card and turn. Play as a guest or sign up with a username and password. Signing up links the current browser’s guest seats to the new account. Log in on another device to resume. Guest seats remain browser-bound until signup. Keep your credentials in a password manager, as there is no password reset.
+Rift Tactics is a browser-based 3D squad auto-battler. Open the homepage to practise against the Ashen Warden, or choose **Play a friend** to create a private duel. Each player opens the website in their own browser and commands a separate squad. The server saves private duels. Practice matches save in the current browser.
+
+Recruit from six heroes, upgrade duplicates and position up to five heroes on your half of the board. Select a hero and then a tile to move it or swap places. The squad panel also provides keyboard positioning and selling. Once both commanders are ready, their squads fight automatically. Each new round awards five gold. The first commander to win three rounds wins the match.
+
+The classic card game and account controls are available from **How to play** or `/#cards`. Existing card-game invitations and saves still open. Signing up links the current browser's guest seats to the account for cross-device play.
 
 ## Vercel and Supabase
 
@@ -8,7 +12,7 @@ A browser card game for one or two people. In co-op, a friend claims the second 
 
 The hosted game runs in the Guita team's Vercel project `asynchronous`. Its Seoul function stores matches, device subscriptions and reminder jobs in the Guba organization's Supabase project `Asynchronous`. The Docker version uses a separate local SQLite database.
 
-To release an update, run `npm ci` and `npm test` from this directory. Link the checkout with `vercel link --project asynchronous --scope guita2`, then run `vercel deploy --prod --scope guita2`. Check the public `/health` endpoint and play a turn from an invitation in a second browser profile.
+For an existing hosted database, apply `supabase/migrations/202611300001_arena_duels.sql` before releasing the arena client. To release an update, run `npm ci` and `npm test` from this directory. Link the checkout with `vercel link --project asynchronous --scope guita2`, then run `vercel deploy --prod --scope guita2`. Check the public `/health` endpoint and play a turn from an invitation in a second browser profile.
 
 For a new database, apply the SQL in `supabase/migrations`, then set a strong password on the `asynchronous_game` login. Set these production environment variables in Vercel before deployment.
 
@@ -72,6 +76,6 @@ curl --fail http://localhost:3100/health
 
 Validate recent boards with their existing browser sessions before switching traffic. For public service use the original public hostname, HTTPS configuration and restored volume. Keep the old deployment stopped during cutover so the two copies cannot diverge.
 
-## Release scope
+## Game modes
 
-Solo and invitation-only co-op are playable for one encounter. The default reminder is the in-game turn indicator. Optional Web Push uses the browser's push service. Browser permission, HTTPS (or localhost), and a supported device are required. Account sessions expire after 30 days. Billing and public matchmaking are outside this release.
+The homepage supports practice and invitation-only competitive play. Both commanders can prepare asynchronously. The classic card tables support solo and co-op encounters and optional Web Push turn reminders.

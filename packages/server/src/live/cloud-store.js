@@ -1,8 +1,7 @@
 import { Pool } from 'pg'
 import ca from './supabase-ca.pem'
 import { randomUUID } from 'node:crypto'
-import { startCombat } from './combat'
-import { advance, detail, fail } from './rules'
+import { advance, detail, fail, initialState } from './rules'
 
 export const pool = new Pool({
   connectionString: process.env.GAME_DATABASE_URL,
@@ -34,7 +33,7 @@ export async function one(c, query, values) {
   return (await c.query(query, values)).rows[0]
 }
 export async function create(owner, body) {
-  if (!uuid.test(body.requestId) || !['solo', 'duo'].includes(body.mode))
+  if (!uuid.test(body.requestId) || !['solo', 'duo', 'duel'].includes(body.mode))
     fail(400, 'Invalid match request.')
   return transaction(async (c) => {
     await c.query('select pg_advisory_xact_lock(5912340)')
@@ -58,8 +57,8 @@ export async function create(owner, body) {
         randomUUID(),
         owner,
         body.mode,
-        body.mode === 'duo' ? 'waiting' : 'active',
-        JSON.stringify(startCombat()),
+        body.mode === 'solo' ? 'active' : 'waiting',
+        JSON.stringify(initialState(body.mode)),
         Date.now(),
         body.requestId,
       ],
@@ -96,7 +95,7 @@ export async function mutate(owner, id, action, body) {
       )
     }
     await c.query('delete from asynchronous.reminders where match=$1', [id])
-    if (handoff)
+    if (handoff && row.mode === 'duo')
       await c.query(
         'insert into asynchronous.reminders(match,owner,revision,due) select $1,owner,$2,$3 from asynchronous.devices where owner=$4',
         [id, row.revision, Date.now(), row.seat === 0 ? row.host : row.guest],

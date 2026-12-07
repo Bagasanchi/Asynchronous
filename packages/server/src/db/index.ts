@@ -8,7 +8,7 @@ import path from 'path';
 import { existsSync, writeFileSync, mkdirSync } from 'fs';
 
 // Resolve database path relative to the server package
-const DB_PATH = path.resolve('D:\\Claude Code\\Asynchronous\\async-card-game\\packages\\server\\data\\game.db');
+const DB_PATH = path.resolve(process.cwd(), 'data', 'game.db');
 
 // Initialize database connection asynchronously
 let dbPromise: Promise<any> | null = null;
