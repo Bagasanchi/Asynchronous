@@ -2,7 +2,7 @@
 
 Rift Tactics is a browser-based 3D squad auto-battler. Open the homepage to practise against the Ashen Warden, or choose **Play a friend** to create a private duel. Each player opens the website in their own browser and commands a separate squad. The server saves private duels. Practice matches save in the current browser.
 
-Recruit from six heroes, upgrade duplicates and position up to five heroes on your half of the board. Select a hero and then a tile to move it or swap places. The squad panel also provides keyboard positioning and selling. Once both commanders are ready, their squads fight automatically. Each new round awards five gold. The first commander to win three rounds wins the match.
+Recruit from six heroes, upgrade duplicates and position up to five heroes on your half of the board. Select a hero and then a tile to move it or swap places. The squad panel also provides keyboard positioning and selling. Once both commanders are ready, their squads fight automatically. Each new round awards five gold, and the commander who lost the round gets two extra. Pairs of Ironbound or Astral heroes, or one hero from every faction, unlock squad synergies. Matches started before synergies keep their original rules. The first commander to win three rounds wins the match.
 
 The classic card game and account controls are available from **How to play** or `/#cards`. Existing card-game invitations and saves still open. Signing up links the current browser's guest seats to the account for cross-device play.
 

@@ -14,7 +14,7 @@
     "build:server": "npm run build --workspace=packages/server",
     "build:client": "npm run build --workspace=packages/client",
     "start": "node release/server.cjs",
-    "test": "npm run build && node --test scripts/release.test.mjs",
+    "test": "npm run build && node --test scripts/arena.test.mjs scripts/release.test.mjs",
     "lint": "npm run lint --workspaces",
     "db:migrate": "npm run db:migrate --workspace=packages/server",
     "db:seed": "npm run db:seed --workspace=packages/server"

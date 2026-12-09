@@ -29,7 +29,9 @@ import {
 } from 'lucide-react'
 import {
   HEROES,
+  CATCH_UP,
   LIMIT,
+  SYNERGIES,
   TARGET,
   arenaView,
   battleUnits,
@@ -37,6 +39,7 @@ import {
   orderArena,
   prepareBot,
   simulate,
+  synergies,
 } from '../../shared/src/arena.mjs'
 import { ArenaScene, Portrait } from './ArenaScene'
 import './arena.css'
@@ -177,8 +180,8 @@ export function Arena({ route, api }) {
   )
   const last = b?.last
   const replay = useMemo(
-    () => (last ? simulate(last.squads, last.seed) : null),
-    [last?.round, last?.seed],
+    () => (last ? simulate(last.squads, last.seed, last.rules) : null),
+    [last?.round, last?.seed, last?.rules],
   )
   const fighting = !!(last && replay && last.round > played)
   const waiting = !!id && match?.status === 'waiting'
@@ -239,8 +242,13 @@ export function Arena({ route, api }) {
     if (!b) return []
     return battleUnits(
       seat === 0 ? [b.me.squad, b.rival.squad] : [b.rival.squad, b.me.squad],
+      b.rules,
     )
   }, [b, seat])
+  const bonds = useMemo(
+    () => (b?.rules >= 2 ? synergies(b.me.squad).map((s) => s.id) : null),
+    [b],
+  )
   function save(next) {
     setPractice(next)
     try {
@@ -649,6 +657,26 @@ export function Arena({ route, api }) {
                       <Diamond size={11} /> Select a hero to manage
                     </div>
                   )}
+                  {bonds && (
+                    <ul className="synergy-list" aria-label="Faction synergies">
+                      {SYNERGIES.map((s) => {
+                        const on = bonds.includes(s.id)
+                        return (
+                          <li
+                            key={s.id}
+                            className={'synergy' + (on ? ' active' : '')}
+                            title={s.need + '. ' + s.effect}
+                          >
+                            {on ? <Check size={12} /> : <Diamond size={10} />}
+                            <span>
+                              <b>{s.name}</b>
+                              <small>{on ? s.effect : s.need}</small>
+                            </span>
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  )}
                 </section>
               </aside>
             </div>
@@ -737,7 +765,14 @@ export function Arena({ route, api }) {
                 </li>
                 <li>
                   <b>Win three rounds.</b> Each new round brings five gold and
-                  fresh recruits. Remaining health breaks a combat timeout.
+                  fresh recruits. The commander who lost the round gets{' '}
+                  {CATCH_UP} extra gold. Remaining health breaks a combat
+                  timeout.
+                </li>
+                <li>
+                  <b>Build faction synergies.</b> Two Ironbound heroes gain
+                  health, two Astral heroes hit harder, and one hero from every
+                  faction strengthens the whole squad.
                 </li>
               </ol>
               <a className="legacy-link" href="#cards">
@@ -763,6 +798,14 @@ export function Arena({ route, api }) {
                   </div>
                 </div>
               ))}
+              <div className="codex-synergies">
+                <h3>Faction synergies</h3>
+                {SYNERGIES.map((s) => (
+                  <p key={s.id}>
+                    <b>{s.name}</b> · {s.need}. {s.effect}
+                  </p>
+                ))}
+              </div>
             </div>
           )}
           {panel === 'friends' && (

@@ -2,6 +2,45 @@ export const COLS = 7
 export const ROWS = 6
 export const LIMIT = 5
 export const TARGET = 3
+// Rules 2 adds faction synergies and catch-up gold. Older saves keep rules 1.
+export const RULES = 2
+export const CATCH_UP = 2
+export const SYNERGIES = [
+  {
+    id: 'ironbound',
+    name: 'Ironbound Wall',
+    need: 'Two Ironbound heroes',
+    effect: 'Ironbound heroes gain 25% health.',
+    active: (counts) => counts.Ironbound >= 2,
+    hp: (h) => (h.faction === 'Ironbound' ? 0.25 : 0),
+  },
+  {
+    id: 'astral',
+    name: 'Astral Focus',
+    need: 'Two Astral heroes',
+    effect: 'Astral heroes deal 20% more damage.',
+    active: (counts) => counts.Astral >= 2,
+    damage: (h) => (h.faction === 'Astral' ? 0.2 : 0),
+  },
+  {
+    id: 'rift',
+    name: 'Rift Alliance',
+    need: 'One hero from each of the four factions',
+    effect: 'Every hero gains 10% health and damage.',
+    active: (counts) =>
+      ['Ironbound', 'Wildwood', 'Astral', 'Ember'].every((f) => counts[f]),
+    hp: () => 0.1,
+    damage: () => 0.1,
+  },
+]
+export function synergies(squad) {
+  const counts = {}
+  for (const u of squad) {
+    const f = HEROES[u.type]?.faction
+    if (f) counts[f] = (counts[f] || 0) + 1
+  }
+  return SYNERGIES.filter((s) => s.active(counts))
+}
 export const HEROES = {
   bastion: {
     name: 'Bastion',
@@ -100,6 +139,7 @@ function commander(squad) {
 export function newArena(seed = Math.floor(Math.random() * 0xffffffff)) {
   return {
     seed,
+    rules: RULES,
     round: 1,
     winner: null,
     last: null,
@@ -114,13 +154,16 @@ export function arenaView(state, seat) {
   const { squad, wins, ready } = players[1 - seat]
   return { ...publicState, me: players[seat], rival: { squad, wins, ready } }
 }
-export function battleUnits(squads) {
-  return squads.flatMap((squad, side) =>
-    squad.map((u) => {
+export function battleUnits(squads, rules = 1) {
+  return squads.flatMap((squad, side) => {
+    const active = rules >= 2 ? synergies(squad) : []
+    return squad.map((u) => {
       const stats = HEROES[u.type]
       const cell = side === 0 ? u.cell + COLS * 3 : COLS * 3 - 1 - u.cell
       const scale = 1 + (u.rank - 1) * 0.42
-      const hp = Math.round(stats.hp * scale)
+      const bonus = (key) =>
+        1 + active.reduce((sum, s) => sum + (s[key]?.(stats) || 0), 0)
+      const hp = Math.round(stats.hp * scale * bonus('hp'))
       return {
         ...u,
         id: side + '-' + u.type,
@@ -129,11 +172,11 @@ export function battleUnits(squads) {
         side,
         hp,
         maxHp: hp,
-        damage: Math.round(stats.attack * scale),
+        damage: Math.round(stats.attack * scale * bonus('damage')),
         cooldown: 0,
       }
-    }),
-  )
+    })
+  })
 }
 const distance = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.z - b.z)
 function stepToward(unit, target, units, range) {
@@ -161,8 +204,8 @@ function stepToward(unit, target, units, range) {
   }
   return null
 }
-export function simulate(squads, seed) {
-  const units = battleUnits(squads),
+export function simulate(squads, seed, rules = 1) {
+  const units = battleUnits(squads, rules),
     rng = random(seed)
   const frames = []
   const record = (attacks) =>
@@ -282,8 +325,9 @@ export function orderArena(state, seat, order) {
     if (state.players.every((c) => c.ready)) {
       const squads = state.players.map((c) => c.squad.map((u) => ({ ...u })))
       const seed = (state.seed + Math.imul(state.round, 19079)) >>> 0
-      const { winner } = simulate(squads, seed)
-      state.last = { round: state.round, squads, seed, winner }
+      const rules = state.rules || 1
+      const { winner } = simulate(squads, seed, rules)
+      state.last = { round: state.round, squads, seed, winner, rules }
       if (winner !== null && ++state.players[winner].wins >= TARGET)
         state.winner = winner
       if (state.winner === null) {
@@ -291,6 +335,7 @@ export function orderArena(state, seat, order) {
         state.players.forEach((c, i) => {
           c.ready = false
           c.gold += 5
+          if (rules >= 2 && winner === 1 - i) c.gold += CATCH_UP
           restock(state, i)
         })
       }

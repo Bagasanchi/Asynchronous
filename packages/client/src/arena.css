@@ -446,6 +446,59 @@
   margin-top: 12px;
   color: #899b98;
 }
+.synergy-list {
+  list-style: none;
+  display: grid;
+  gap: 6px;
+  margin: 14px 0 0;
+  padding: 11px 0 0;
+  border-top: 1px solid var(--line);
+}
+.synergy {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  color: var(--muted);
+}
+.synergy > svg {
+  flex: none;
+  margin-top: 3px;
+}
+.synergy span {
+  display: grid;
+  gap: 1px;
+}
+.synergy b {
+  font-size: 12px;
+  font-weight: 600;
+}
+.rift .synergy small {
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--muted);
+}
+.synergy.active {
+  color: var(--text);
+}
+.synergy.active > svg,
+.synergy.active b {
+  color: var(--mint);
+}
+.codex-synergies {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.codex-synergies p {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.codex-synergies b {
+  color: var(--text);
+}
 .formation-edit {
   display: flex;
   align-items: center;
