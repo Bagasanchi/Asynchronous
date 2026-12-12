@@ -350,6 +350,23 @@ function Table({ route }) {
     </main>
   )
 }
+const SAVE = 'rift-tactics.practice.1'
+const browserStore = {
+  get initial() {
+    try {
+      return JSON.parse(localStorage.getItem(SAVE))
+    } catch {
+      return null
+    }
+  },
+  save(state) {
+    try {
+      localStorage.setItem(SAVE, JSON.stringify(state))
+    } catch {
+      return false
+    }
+  },
+}
 function App() {
   const [route, setRoute] = useState(location.hash)
   useEffect(() => {
@@ -360,6 +377,6 @@ function App() {
   const challenge = /^#challenge\/([a-f0-9-]{36})$/.exec(route)
   if (challenge) return <Challenge key={route} id={challenge[1]} api={api}/>
   if (route === '#cards' || /^#(match|join)\//.test(route)) return <Table key={route} route={route} />
-  return <Arena key={route} route={route} api={api}/>
+  return <Arena key={route} route={route} api={api} store={browserStore}/>
 }
 createRoot(document.getElementById('root')).render(<App />)

@@ -26,6 +26,9 @@ import {
   ArrowLeft,
   RotateCcw,
   ShoppingBag,
+  Volume2,
+  VolumeX,
+  Clapperboard,
 } from 'lucide-react'
 import {
   HEROES,
@@ -41,7 +44,6 @@ import {
 import { ArenaScene, Portrait } from './ArenaScene'
 import './arena.css'
 
-const SAVE = 'rift-tactics.practice.1'
 const icons = {
   bastion: Shield,
   briar: Crosshair,
@@ -56,25 +58,24 @@ const factions = {
   Astral: Sparkles,
   Ember: Flame,
 }
-function readPractice() {
-  try {
-    const state = JSON.parse(localStorage.getItem(SAVE))
-    if (
-      state?.players?.length === 2 &&
-      Number.isInteger(state.round) &&
-      state.players.every(
-        (p) => p.squad?.length && p.squad.every((u) => HEROES[u.type]),
-      )
+// Practice saves come from a store: the browser on the website, Bridge storage on Playgama.
+export function checkPractice(state) {
+  if (
+    state?.players?.length === 2 &&
+    Number.isInteger(state.round) &&
+    state.players.every(
+      (p) => p.squad?.length && p.squad.every((u) => HEROES[u.type]),
     )
-      return state
-  } catch {}
+  )
+    return state
   return newArena()
 }
+export const AD_GOLD = 2
 function HeroIcon({ type, size = 16 }) {
   const Icon = icons[type]
   return <Icon size={size} />
 }
-function Modal({ title, close, children }) {
+function Modal({ title, close, children, keepOpenOnEscape }) {
   const ref = useRef(null)
   useEffect(() => {
     const dialog = ref.current
@@ -85,7 +86,11 @@ function Modal({ title, close, children }) {
     <dialog
       className="rift-modal"
       ref={ref}
-      onCancel={close}
+      onCancel={(e) => {
+        // Playgama reserves Esc for leaving full screen.
+        if (keepOpenOnEscape) e.preventDefault()
+        else close()
+      }}
       onClick={(e) => {
         if (e.target === ref.current) close()
       }}
@@ -155,9 +160,10 @@ function ShopCard({ type, onClick, rank, disabled }) {
     </button>
   )
 }
-export function Arena({ route, api }) {
-  const id = /^#duel\/([a-f0-9-]{36})$/.exec(route)?.[1]
-  const [practice, setPractice] = useState(readPractice),
+// `store` keeps the practice match. `pg` is set only in the Playgama build: ads, sound, no online play.
+export function Arena({ route, api, store, pg }) {
+  const id = pg ? undefined : /^#duel\/([a-f0-9-]{36})$/.exec(route)?.[1]
+  const [practice, setPractice] = useState(() => checkPractice(store.initial)),
     [match, setMatch] = useState(null)
   const [panel, setPanel] = useState(null),
     [session, setSession] = useState(null),
@@ -167,7 +173,11 @@ export function Arena({ route, api }) {
     [busy, setBusy] = useState(false),
     [frame, setFrame] = useState(0)
   const [played, setPlayed] = useState(0),
-    [retry, setRetry] = useState(0)
+    [retry, setRetry] = useState(0),
+    [muted, setMuted] = useState(() => !!pg?.isMuted()),
+    [adBusy, setAdBusy] = useState(false)
+  const latest = useRef(practice)
+  latest.current = practice
   const createId = useRef(null),
     orderLock = useRef(false)
   const seat = match?.seat ?? 0
@@ -228,10 +238,14 @@ export function Arena({ route, api }) {
     setSelected(null)
     let i = 0
     const timer = setInterval(() => {
+      if (pg?.isPaused()) return
       if (++i >= replay.frames.length) {
         setPlayed(last.round)
         clearInterval(timer)
-      } else setFrame(i)
+      } else {
+        setFrame(i)
+        if (replay.frames[i].attacks.length) pg?.sound('hit')
+      }
     }, 340)
     return () => clearInterval(timer)
   }, [fighting, last?.round, replay])
@@ -241,15 +255,14 @@ export function Arena({ route, api }) {
       seat === 0 ? [b.me.squad, b.rival.squad] : [b.rival.squad, b.me.squad],
     )
   }, [b, seat])
-  function save(next) {
+  // `important` marks round ends, rewards and new matches; the store may defer the rest.
+  function save(next, important) {
     setPractice(next)
-    try {
-      localStorage.setItem(SAVE, JSON.stringify(next))
-    } catch {
+    latest.current = next
+    if (store.save(next, important) === false)
       setNotice(
         'Browser storage is unavailable. Keep this tab open to finish the match.',
       )
-    }
   }
   async function act(order) {
     if (locked || orderLock.current) return
@@ -270,7 +283,21 @@ export function Arena({ route, api }) {
           })
         orderArena(next, 0, command)
         if (order.action === 'ready' && next.winner === null) prepareBot(next)
-        save(next)
+        save(next, order.action === 'ready')
+      }
+      if (pg) {
+        const ranked =
+          order.action === 'buy' &&
+          b.me.squad.some((u) => u.type === b.me.shop[order.slot])
+        pg.sound(
+          {
+            buy: ranked ? 'rank' : 'buy',
+            sell: 'sell',
+            move: 'move',
+            refresh: 'refresh',
+            ready: 'start',
+          }[order.action],
+        )
       }
       if (order.action === 'sell' || order.action === 'move') setSelected(null)
     } catch (e) {
@@ -332,9 +359,47 @@ export function Arena({ route, api }) {
     setSelected(null)
     setError('')
     setNotice('')
-    save(newArena())
+    save(newArena(), true)
     setPanel(null)
+    pg?.sound('start')
   }
+  async function watchAd() {
+    if (adBusy) return
+    setAdBusy(true)
+    setNotice('')
+    try {
+      const granted = await pg.showRewarded()
+      const cur = latest.current
+      if (granted && cur.players[0].adRound !== cur.round) {
+        const next = structuredClone(cur)
+        next.players[0].gold += AD_GOLD
+        next.players[0].adRound = next.round
+        save(next, true)
+        pg.sound('reward')
+        setNotice('+' + AD_GOLD + ' gold added to your purse.')
+      } else if (!granted)
+        setNotice('The ad did not finish, so no gold was added.')
+    } finally {
+      setAdBusy(false)
+    }
+  }
+  const ended = !fighting && b?.winner != null
+  const heard = useRef(null)
+  useEffect(() => {
+    pg?.ready()
+  }, [])
+  useEffect(() => {
+    pg?.scene(fighting ? 'combat' : 'prep')
+  }, [fighting])
+  useEffect(() => {
+    // After each combat replay: a result sound; after the match: an interstitial.
+    if (!pg || fighting || !last || heard.current === last.round + ':' + practice.seed) return
+    heard.current = last.round + ':' + practice.seed
+    if (b.winner != null) {
+      pg.sound(b.winner === 0 ? 'victory' : 'defeat')
+      pg.matchEnded(b.winner === 0)
+    } else pg.sound(last.winner === 0 ? 'roundWon' : last.winner === 1 ? 'roundLost' : 'move')
+  }, [fighting, last?.round, practice.seed])
   const activeFrame = fighting
     ? replay.frames[Math.min(frame, replay.frames.length - 1)]
     : null
@@ -404,14 +469,26 @@ export function Arena({ route, api }) {
             </button>
           </div>
           <div className="nav-extra">
-            <button
-              className="friend-btn"
-              aria-label="Play a friend"
-              onClick={friends}
-            >
-              <Users size={16} />
-              <span>Play a friend</span>
-            </button>
+            {pg ? (
+              <button
+                className="icon-button"
+                aria-label={muted ? 'Turn sound on' : 'Mute sound'}
+                aria-pressed={muted}
+                title={muted ? 'Turn sound on' : 'Mute sound'}
+                onClick={() => setMuted(pg.toggleMute())}
+              >
+                {muted ? <VolumeX size={19} /> : <Volume2 size={19} />}
+              </button>
+            ) : (
+              <button
+                className="friend-btn"
+                aria-label="Play a friend"
+                onClick={friends}
+              >
+                <Users size={16} />
+                <span>Play a friend</span>
+              </button>
+            )}
             <button
               className="icon-button"
               aria-label="How to play"
@@ -675,6 +752,16 @@ export function Arena({ route, api }) {
                       <Coins size={12} />2
                     </span>
                   </button>
+                  {pg?.rewarded && b.me.adRound !== b.round && (
+                    <button
+                      className="refresh ad-gold"
+                      disabled={locked || adBusy}
+                      onClick={watchAd}
+                    >
+                      <Clapperboard size={14} />
+                      Watch ad: +{AD_GOLD} gold
+                    </button>
+                  )}
                 </div>
               </div>
               <div className="shop-grid">
@@ -714,6 +801,7 @@ export function Arena({ route, api }) {
               invite: 'Invite your rival',
             }[panel]
           }
+          keepOpenOnEscape={!!pg}
           close={() => {
             setPanel(null)
             setNotice('')
@@ -733,16 +821,18 @@ export function Arena({ route, api }) {
                 </li>
                 <li>
                   <b>Start battle.</b> Heroes move and attack automatically.
-                  Both commanders lock in before a private duel begins.
+                  {!pg && ' Both commanders lock in before a private duel begins.'}
                 </li>
                 <li>
                   <b>Win three rounds.</b> Each new round brings five gold and
                   fresh recruits. Remaining health breaks a combat timeout.
                 </li>
               </ol>
-              <a className="legacy-link" href="#cards">
-                <ArrowLeft size={14} /> Open classic card tables and accounts
-              </a>
+              {!pg && (
+                <a className="legacy-link" href="#cards">
+                  <ArrowLeft size={14} /> Open classic card tables and accounts
+                </a>
+              )}
             </>
           )}
           {panel === 'codex' && (

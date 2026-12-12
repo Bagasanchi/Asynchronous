@@ -1,0 +1,14 @@
+{
+    "advertisement": {
+        "interstitial": {
+            "placements": [
+                { "id": "match_finished" }
+            ]
+        },
+        "rewarded": {
+            "placements": [
+                { "id": "extra_gold" }
+            ]
+        }
+    }
+}
